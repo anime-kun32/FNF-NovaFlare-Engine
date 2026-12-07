@@ -1,4 +1,6 @@
+
 name: LinuxBuild
+
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +22,9 @@ jobs:
   build:
     name: LinuxBuild
     runs-on: ubuntu-24.04
+
     environment: ${{ github.repository == 'NovaFlare-Engine-Concentration/FNF-NovaFlare-Engine' && 'private-build' || 'public-build' }}
+
     env:
       NOVA_GA_GAME_KEY: ${{ github.repository == 'NovaFlare-Engine-Concentration/FNF-NovaFlare-Engine' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && secrets.NOVA_GA_GAME_KEY || '' }}
       NOVA_GA_SECRET_KEY: ${{ github.repository == 'NovaFlare-Engine-Concentration/FNF-NovaFlare-Engine' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && secrets.NOVA_GA_SECRET_KEY || '' }}
@@ -42,6 +46,7 @@ jobs:
             echo '::error::The build commit must be a full SHA in the workflow commit history.'
             exit 1
           fi
+
           git checkout --detach "$BUILD_REF"
           git restore --source="$GITHUB_SHA" --worktree -- tools/resolve-hmm.py .github/actions/hmm-dependencies/action.yml
 
@@ -67,14 +72,14 @@ jobs:
           sudo apt-get install -y libvlc-dev libvlccore-dev libgl1-mesa-dev libglu1-mesa-dev \
             libasound2-dev libx11-dev libxext-dev libxi-dev libxrandr-dev libxinerama-dev \
             libxcursor-dev libpulse-dev libudev-dev libxkbcommon-dev
-          
+
       - name: Install Libraries
         run: |
           haxelib setup ~/haxelib
           haxelib git hmm https://github.com/NovaFlare-Engine-haxelib/hmm-3.1.0 70aca779a9d374a6e6b83c18715a3991a147ca37 --skip-dependencies
           haxelib run hmm install
           python tools/resolve-hmm.py verify --input hmm.json --repair
-          
+
       - name: Prepare render thread and Immix runtime
         shell: pwsh
         run: |
@@ -92,7 +97,7 @@ jobs:
         shell: pwsh
         run: ./tools/setup-origin-editor-layouts.ps1 -AssetsRoot "$env:GITHUB_WORKSPACE/_build/origin-editor-build-assets"
 
-      - name: Compile
+      - name: Compile Release Build Without HaxeFlixel Debugger
         run: |
           COMMIT_SHA=$(git rev-parse --short HEAD)
           CURRENT_VERSION="${{ steps.get_version.outputs.current_version }}"
@@ -100,8 +105,13 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             CURRENT_VERSION="${CURRENT_VERSION/-dev/-$COMMIT_SHA}"
           fi
-          haxelib run lime build linux "-Dcommit_sha=$COMMIT_SHA" "-Dbuild_number=$CURRENT_VERSION" "-DORIGIN_ASSETS_PATH=$GITHUB_WORKSPACE/_build/origin-editor-build-assets"
-          
+
+          haxelib run lime build linux -64 -release \
+            -DFLX_NO_DEBUG \
+            "-Dcommit_sha=$COMMIT_SHA" \
+            "-Dbuild_number=$CURRENT_VERSION" \
+            "-DORIGIN_ASSETS_PATH=$GITHUB_WORKSPACE/_build/origin-editor-build-assets"
+
       - name: Create Linux zip package
         run: |
           cd export/release/linux/bin/
